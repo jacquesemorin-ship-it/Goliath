@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WGU Goliath Operations Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f8f7f4;color:#1a1a1a;font-size:14px;}
+.header{background:#1E4D8C;color:white;padding:18px 28px;display:flex;align-items:center;justify-content:space-between;}
+.header h1{font-size:18px;font-weight:600;}.header p{font-size:12px;opacity:.75;margin-top:2px;}
+.header-right{font-size:12px;opacity:.7;text-align:right;}
+.nav{background:white;border-bottom:1px solid #e5e7eb;display:flex;flex-wrap:wrap;gap:0;padding:0 28px;position:sticky;top:0;z-index:100;}
+.nav button{padding:12px 14px;border:none;background:none;font-size:12px;color:#6B7280;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit;white-space:nowrap;}
+.nav button.active{color:#1E4D8C;border-bottom-color:#1E4D8C;font-weight:500;}
+.nav button:hover{color:#1a1a1a;}
+.page{display:none;padding:24px 28px;max-width:1200px;}
+.page.active{display:block;}
+.metric-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:20px;}
+.metric{background:white;border-radius:10px;padding:14px 16px;border:1px solid #e5e7eb;}
+.metric-val{font-size:26px;font-weight:600;line-height:1.1;margin:2px 0;}
+.metric-lbl{font-size:11px;color:#6B7280;}.metric-sub{font-size:11px;margin-top:2px;}
+.card{background:white;border-radius:10px;padding:16px 18px;border:1px solid #e5e7eb;margin-bottom:14px;}
+.card-title{font-size:11px;font-weight:600;color:#6B7280;text-transform:uppercase;letter-spacing:.04em;margin-bottom:12px;}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px;}
+.chart-wrap{position:relative;width:100%;}
+.insight{border-left:3px solid;padding:10px 12px;margin-bottom:8px;border-radius:0 6px 6px 0;font-size:12px;line-height:1.6;}
+.tag{display:inline-block;font-size:10px;font-weight:600;padding:2px 7px;border-radius:20px;margin-right:5px;}
+.bar-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #f3f4f6;font-size:12px;}
+.bar-row:last-child{border:none;}
+.br-label{flex:2;color:#1a1a1a;}.br-val{width:50px;text-align:right;font-weight:600;}.br-bar{flex:3;}
+.br-bg{height:5px;background:#f3f4f6;border-radius:3px;}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl th{background:#1E4D8C;color:white;padding:8px 10px;text-align:left;font-weight:500;font-size:11px;}
+.tbl td{padding:7px 10px;border-bottom:1px solid #f3f4f6;}
+.tbl tr:nth-child(even) td{background:#f8f7f4;}
+.badge{display:inline-block;font-size:10px;font-weight:600;padding:2px 8px;border-radius:20px;}
+.phase{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid #f3f4f6;}
+.phase:last-child{border:none;}
+.phase-num{min-width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;}
+.phase-body h4{font-size:13px;font-weight:600;margin:0 0 3px;}
+.phase-body p{font-size:12px;color:#6B7280;margin:0 0 3px;}
+.phase-body li{font-size:12px;margin-bottom:2px;}
+.imp{background:white;border-radius:10px;border:1px solid #e5e7eb;margin-bottom:12px;overflow:hidden;}
+.imp-hdr{padding:12px 18px;font-size:13px;font-weight:600;}
+.imp-body{padding:0 18px 14px;}
+.imp-row{display:flex;gap:0;border-bottom:1px solid #f3f4f6;padding:8px 0;}
+.imp-row:last-child{border:none;}
+.imp-key{width:130px;min-width:130px;font-size:11px;font-weight:600;color:#6B7280;padding-right:10px;}
+.imp-val{font-size:12px;color:#1a1a1a;flex:1;}
+.type-card{border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;margin-bottom:14px;}
+.type-hdr{padding:14px 18px;color:white;font-size:15px;font-weight:600;}
+.type-body{padding:0;}
+.type-row{display:flex;border-bottom:1px solid #f3f4f6;}
+.type-row:last-child{border:none;}
+.type-key{width:160px;min-width:160px;padding:8px 12px;font-size:11px;font-weight:600;border-right:1px solid #f3f4f6;}
+.type-val{padding:8px 12px;font-size:12px;flex:1;}
+.continuum{display:flex;gap:0;border-radius:10px;overflow:hidden;margin-bottom:8px;}
+.cont-item{flex:1;padding:14px 16px;text-align:center;color:white;}
+.cont-item h3{font-size:18px;font-weight:700;margin-bottom:3px;}
+.cont-item p{font-size:11px;opacity:.85;}
+.cont-arrow{display:flex;align-items:center;justify-content:center;padding:0 6px;background:#f8f7f4;font-size:20px;color:#9CA3AF;}
+footer{background:#1E4D8C;color:rgba(255,255,255,.6);text-align:center;padding:14px;font-size:11px;margin-top:32px;}
+@media(max-width:600px){.grid-2,.grid-3{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div><h1>WGU Goliath Operations Dashboard</h1><p>Process improvement analysis — 2,637 GOLI records</p></div>
+  <div class="header-right">June 2026<br>For internal use</div>
+</div>
+
+<nav class="nav" id="mainNav"></nav>
+
+<div id="pg-overview" class="page">
+  <div class="metric-row">
+    <div class="metric"><div class="metric-lbl">Total requests</div><div class="metric-val" style="color:#1E4D8C">2,637</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">Reactive fixes</div><div class="metric-val" style="color:#DC2626">70%</div><div class="metric-sub" style="color:#DC2626">1,837 PMMs</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Student-facing defects</div><div class="metric-val" style="color:#D97706">820</div><div class="metric-sub" style="color:#D97706">High/Critical PMMs</div></div>
+    <div class="metric" style="border-left:3px solid #15803D"><div class="metric-lbl">Completion rate*</div><div class="metric-val" style="color:#15803D">72%</div><div class="metric-sub" style="color:#DC2626">*adjusted — see Data Quality tab</div></div>
+    <div class="metric"><div class="metric-lbl">Active now</div><div class="metric-val">173</div></div>
+    <div class="metric"><div class="metric-lbl">Avg duration</div><div class="metric-val">33d</div><div class="metric-sub" style="color:#6B7280">median 11d</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title">Request type mix</div><div class="chart-wrap" style="height:210px"><canvas id="c-mix" role="img" aria-label="Donut: 70% PMM, 21% CQI, 9% Enhancement"></canvas></div></div>
+    <div class="card"><div class="card-title">Duration by work type — avg days</div><div class="chart-wrap" style="height:210px"><canvas id="c-type-dur" role="img" aria-label="Bar: Enhancement 142d, CQI 39d, PMM 29d"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-title">Duration distribution — completed projects</div><div class="chart-wrap" style="height:160px"><canvas id="c-dur-dist" role="img" aria-label="Bar distribution"></canvas></div></div>
+  <div class="insight" style="border-color:#DC2626;background:#FEF2F2"><span class="tag" style="background:#FEE2E2;color:#7F1D1D">Note</span><strong>Completion rate and fast-resolution figures adjusted for data artefacts.</strong> 382 "1-day completions" are not genuine completions. See Data Quality tab for full explanation.</div>
+</div>
+
+<div id="pg-qa" class="page">
+  <div class="metric-row">
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">Student-facing defects</div><div class="metric-val" style="color:#DC2626">820</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Accessibility failures</div><div class="metric-val" style="color:#D97706">89</div><div class="metric-sub" style="color:#D97706">avg 82 days to fix</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Scope changes mid-project</div><div class="metric-val" style="color:#D97706">112</div><div class="metric-sub" style="color:#D97706">2× longer</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">CCC project avg</div><div class="metric-val" style="color:#DC2626">140d</div><div class="metric-sub" style="color:#DC2626">vs 29d without</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title">High/Critical PMMs by school</div><div class="chart-wrap" style="height:200px"><canvas id="c-school" role="img" aria-label="WSE 526, GE 91, WSB 77, LSH 74, WST 52"></canvas></div></div>
+    <div class="card"><div class="card-title">Accessibility issues by school</div><div class="chart-wrap" style="height:200px"><canvas id="c-acc" role="img" aria-label="WSE 53, LSH 18, GE 12"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-title">QA failure modes</div>
+    <div class="bar-row" style="font-weight:600;color:#6B7280;font-size:11px;border-bottom:2px solid #e5e7eb;"><span class="br-label">Failure type</span><span class="br-val">Count</span><span class="br-bar" style="font-size:10px">avg fix time</span></div>
+    <div class="bar-row"><span class="br-label">High/Critical student defects</span><span class="br-val" style="color:#DC2626">820</span><div class="br-bar"><div class="br-bg"><div style="width:100%;height:100%;background:#DC2626;border-radius:3px;"></div></div><span style="font-size:10px;color:#6B7280"> 26d</span></div></div>
+    <div class="bar-row"><span class="br-label">Broken links at publication</span><span class="br-val" style="color:#DC2626">~666</span><div class="br-bar"><div class="br-bg"><div style="width:81%;height:100%;background:#DC2626;border-radius:3px;"></div></div></div></div>
+    <div class="bar-row"><span class="br-label">Accessibility post-launch</span><span class="br-val" style="color:#D97706">89</span><div class="br-bar"><div class="br-bg"><div style="width:58%;height:100%;background:#D97706;border-radius:3px;"></div></div><span style="font-size:10px;color:#6B7280"> 82d</span></div></div>
+    <div class="bar-row"><span class="br-label">CCC review (late-stage)</span><span class="br-val" style="color:#DC2626">86</span><div class="br-bar"><div class="br-bg"><div style="width:100%;height:100%;background:#DC2626;border-radius:3px;"></div></div><span style="font-size:10px;color:#6B7280"> 140d</span></div></div>
+  </div>
+</div>
+
+<div id="pg-pmm" class="page">
+  <div class="metric-row">
+    <div class="metric"><div class="metric-lbl">Total PMM</div><div class="metric-val">1,696</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Supporting docs</div><div class="metric-val" style="color:#854F0B;">300</div><div class="metric-sub" style="color:#854F0B;">#1 category — 18%</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">LRPS link work</div><div class="metric-val" style="color:#854F0B;">293</div><div class="metric-sub" style="color:#854F0B;">17%</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">Broken links</div><div class="metric-val" style="color:#A32D2D;">253</div><div class="metric-sub" style="color:#A32D2D;">15%</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title">PMM category breakdown</div><div class="chart-wrap" style="height:220px"><canvas id="c-pmm-cat" role="img" aria-label="Horizontal bar of PMM categories"></canvas></div></div>
+    <div class="card"><div class="card-title">PMM by school — each has a different signature</div>
+      <table class="tbl">
+        <tr><th>School</th><th>n</th><th>Top issue</th><th>Fix</th></tr>
+        <tr><td><strong>WSE</strong></td><td>1,074</td><td>Supporting docs (20%)</td><td>Pre-pub build checklist</td></tr>
+        <tr><td><strong>LSH</strong></td><td>217</td><td>Broken links (35%)</td><td>Link monitoring</td></tr>
+        <tr><td><strong>WSB</strong></td><td>165</td><td>Broken links (22%)</td><td>Link + migration audit</td></tr>
+        <tr><td><strong>GE</strong></td><td>151</td><td>Accessibility (7%)</td><td>Pre-build gate</td></tr>
+        <tr><td><strong>WST</strong></td><td>83</td><td>LRPS missing (47%)</td><td>Hard build checklist stop</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="card"><div class="card-title">Critical PMM — resolution time (n=142)</div><div class="chart-wrap" style="height:160px"><canvas id="c-crit" role="img" aria-label="Critical PMM distribution"></canvas></div></div>
+  <div class="card"><div class="card-title">High PMM — resolution time (n=672) — 21% exceed 30 days</div><div class="chart-wrap" style="height:160px"><canvas id="c-high" role="img" aria-label="High PMM distribution"></canvas></div></div>
+</div>
+
+<div id="pg-links" class="page">
+  <div class="metric-row">
+    <div class="metric"><div class="metric-lbl">Link-related projects</div><div class="metric-val">666</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">LRPS involved</div><div class="metric-val" style="color:#A32D2D;">61%</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Never created</div><div class="metric-val" style="color:#854F0B;">113</div><div class="metric-sub" style="color:#854F0B;">build-time gap</div></div>
+    <div class="metric" style="border-left:3px solid #15803D"><div class="metric-lbl">Entry errors</div><div class="metric-val" style="color:#3B6D11;">~6%</div><div class="metric-sub" style="color:#15803D">smaller than expected</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title">Root cause breakdown</div><div class="chart-wrap" style="height:240px"><canvas id="c-links" role="img" aria-label="Donut of link root causes"></canvas></div></div>
+    <div class="card"><div class="card-title">Top external sources</div>
+      <div class="bar-row"><span class="br-label">SharePoint (internal WGU)</span><span class="br-val" style="color:#DC2626">35</span><div class="br-bar"><div class="br-bg"><div style="width:100%;height:100%;background:#DC2626;border-radius:3px;"></div></div></div></div>
+      <div class="bar-row"><span class="br-label">.gov sites (CDC, ed.gov)</span><span class="br-val" style="color:#D97706">30+</span><div class="br-bar"><div class="br-bg"><div style="width:86%;height:100%;background:#D97706;border-radius:3px;"></div></div></div></div>
+      <div class="bar-row"><span class="br-label">YouTube</span><span class="br-val" style="color:#D97706">26</span><div class="br-bar"><div class="br-bg"><div style="width:74%;height:100%;background:#D97706;border-radius:3px;"></div></div></div></div>
+      <div class="bar-row"><span class="br-label">Acrobatiq (migration)</span><span class="br-val" style="color:#1E4D8C">19</span><div class="br-bar"><div class="br-bg"><div style="width:54%;height:100%;background:#1E4D8C;border-radius:3px;"></div></div></div></div>
+      <div class="bar-row"><span class="br-label">Cengage / Elsevier</span><span class="br-val" style="color:#1E4D8C">16</span><div class="br-bar"><div class="br-bg"><div style="width:46%;height:100%;background:#1E4D8C;border-radius:3px;"></div></div></div></div>
+    </div>
+  </div>
+  <div class="card"><div class="card-title">Three-phase link monitoring workflow</div>
+    <div class="phase"><div class="phase-num" style="background:#DBEAFE;color:#1E4D8C">1</div><div class="phase-body"><h4>Pre-publication — catch at build</h4><p>LRPS confirmation on checklist. YouTube/.gov/vendor links flagged. Migration link audit.</p><span class="badge" style="background:#DCFCE7;color:#14532D">Eliminates ~166 projects/period</span></div></div>
+    <div class="phase"><div class="phase-num" style="background:#FEF3C7;color:#92400E">2</div><div class="phase-body"><h4>Post-publication monitoring — catch before students</h4><p>Weekly automated scan. 404/301 routed to triage within 3 days.</p><span class="badge" style="background:#DCFCE7;color:#14532D">Eliminates ~115 student-reported breaks/period</span></div></div>
+    <div class="phase"><div class="phase-num" style="background:#DCFCE7;color:#14532D">3</div><div class="phase-body"><h4>Vendor registry — reduce future breaks</h4><p>Quarterly review. Notification clauses in vendor SOWs.</p><span class="badge" style="background:#DCFCE7;color:#14532D">Reduces ~93 external breaks over time</span></div></div>
+    <div style="margin-top:10px;padding:10px 12px;background:#EFF6FF;border-radius:6px;font-size:12px;"><strong style="color:#1E4D8C">Combined:</strong> 250–300 fewer link PMM tickets/period — ~15% of total PMM volume.</div>
+  </div>
+</div>
+
+<div id="pg-tppr" class="page">
+  <div class="metric-row">
+    <div class="metric" style="border-left:3px solid #6D28D9"><div class="metric-lbl">TPPR tickets</div><div class="metric-val" style="color:#6D28D9">669</div><div class="metric-sub" style="color:#6D28D9">25% of all GOLI</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">Assigned to Tim Martin</div><div class="metric-val" style="color:#DC2626">87%</div><div class="metric-sub" style="color:#DC2626">584 of 669</div></div>
+    <div class="metric"><div class="metric-lbl">Unique D8xx courses</div><div class="metric-val">75</div><div class="metric-sub" style="color:#6B7280">Sec. Science + Math</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Tickets per course</div><div class="metric-val" style="color:#D97706">8.9</div><div class="metric-sub" style="color:#D97706">vs 2.7 for LSH</div></div>
+  </div>
+  <div class="card"><div class="card-title">The TPPR story</div>
+    <div class="phase"><div class="phase-num" style="background:#DBEAFE;color:#1E4D8C">1</div><div class="phase-body"><h4>TPPR launched 75+ D8xx courses simultaneously</h4><p>Secondary Science and Secondary Math teacher preparation — a large coordinated programme redesign.</p></div></div>
+    <div class="phase"><div class="phase-num" style="background:#FEF3C7;color:#92400E">2</div><div class="phase-body"><h4>Tim Martin was assigned as the sole ID/ITx for post-launch support</h4><p>584 TPPR tickets and 25 of 43 active TPPR items. This is programme-level support, not individual overload.</p></div></div>
+    <div class="phase"><div class="phase-num" style="background:#FEE2E2;color:#7F1D1D">3</div><div class="phase-body"><h4>TPPR generates 3.3× more tickets per course than LSH</h4><p>8.9 vs 2.7 tickets/course. Consistent with a large simultaneous launch without sufficient pre-launch QA or post-launch team.</p></div></div>
+    <div class="phase"><div class="phase-num" style="background:#DCFCE7;color:#14532D">4</div><div class="phase-body"><h4>This is a programme staffing decision, not a performance issue</h4><p>The question is whether the right team structure was put in place to support a programme of this size post-launch.</p></div></div>
+  </div>
+  <div class="card"><div class="card-title">Recommended TPPR support team</div>
+    <table class="tbl">
+      <tr><th>Role</th><th>Current</th><th>Recommended</th><th>Rationale</th></tr>
+      <tr><td>ID / Associate ID</td><td>1</td><td><strong>2 full-time IDs</strong></td><td>75 courses, 126 ID tickets in TPPR</td></tr>
+      <tr><td>ITx (build)</td><td>1 (shared)</td><td><strong>1 dedicated ITx</strong></td><td>101 ITx tickets</td></tr>
+      <tr><td>AD (assessment)</td><td>Ad hoc</td><td><strong>0.5 FTE or on-call</strong></td><td>40 AD tickets, growing</td></tr>
+      <tr><td>Programme coordinator</td><td>None</td><td><strong>1 part-time</strong></td><td>4 active PDOs, 40+ contacts</td></tr>
+    </table>
+  </div>
+</div>
+
+<div id="pg-impact" class="page">
+  <div class="metric-row">
+    <div class="metric"><div class="metric-lbl">Total course-impacts</div><div class="metric-val" style="color:#1E4D8C">3,920</div><div class="metric-sub" style="color:#6B7280">1.5 courses/ticket avg</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Multi-course tickets</div><div class="metric-val" style="color:#854F0B;">513</div><div class="metric-sub" style="color:#854F0B;">19% of all tickets</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">11+ course tickets avg</div><div class="metric-val" style="color:#A32D2D;">80d</div><div class="metric-sub" style="color:#A32D2D;">2.5× single-course</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Batch splits (~)</div><div class="metric-val" style="color:#854F0B;">150</div><div class="metric-sub" style="color:#854F0B;">inflating PMM count</div></div>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title">Duration grows with course scope</div><div class="chart-wrap" style="height:190px"><canvas id="c-ci-dur" role="img" aria-label="Bar: 1 course 31d, 2-5 39d, 6-10 50d, 11+ 80d"></canvas></div></div>
+    <div class="card"><div class="card-title">Ticket % vs course-impact % by school</div><div class="chart-wrap" style="height:190px"><canvas id="c-share" role="img" aria-label="Grouped bar tickets vs course-impacts"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-title">High-impact slow tickets (5+ courses, >60 days)</div>
+    <table class="tbl">
+      <tr><th>Task ID</th><th>Project</th><th>Courses</th><th>Days</th><th>Urgency</th></tr>
+      <tr><td>GOLI5326</td><td>PA Rubric Link Addition</td><td style="color:#DC2626;font-weight:600">27</td><td style="color:#DC2626">126d</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">High</span></td></tr>
+      <tr><td>GOLI6592</td><td>Add Mursion LRPS Link</td><td style="color:#DC2626;font-weight:600">21</td><td style="color:#D97706">63d</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">High</span></td></tr>
+      <tr><td>GOLI6888</td><td>EAQ Duplicates</td><td style="color:#DC2626;font-weight:600">17</td><td style="color:#D97706">68d</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">High</span></td></tr>
+      <tr><td>GOLI3068</td><td>MSNUED Accessibility</td><td style="color:#DC2626;font-weight:600">16</td><td style="color:#DC2626">597d</td><td>—</td></tr>
+      <tr><td>GOLI4868</td><td>Cross-Cutting Theme Update</td><td style="font-weight:600">14</td><td style="color:#DC2626">127d</td><td>Medium</td></tr>
+    </table>
+    <div class="insight" style="border-color:#1E4D8C;background:#EFF6FF;margin-top:10px"><span class="tag" style="background:#DBEAFE;color:#1E4D8C">Rule</span><strong>Any ticket impacting 10+ courses should auto-escalate to High urgency.</strong> One slow fix affects students in all impacted courses simultaneously.</div>
+  </div>
+</div>
+
+<div id="pg-dq" class="page">
+  <div class="metric-row">
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">Artefact "1-day" records</div><div class="metric-val" style="color:#A32D2D;">382</div><div class="metric-sub" style="color:#A32D2D;">59% of 1-day records</div></div>
+    <div class="metric" style="border-left:3px solid #DC2626"><div class="metric-lbl">Fast Enhancements genuine</div><div class="metric-val" style="color:#A32D2D;">0</div><div class="metric-sub" style="color:#A32D2D;">all 97 are artefacts</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">Urgency-inflated >90d</div><div class="metric-val" style="color:#854F0B;">84</div><div class="metric-sub" style="color:#D97706">High/Critical labels</div></div>
+    <div class="metric" style="border-left:3px solid #D97706"><div class="metric-lbl">PMM batch splits (~)</div><div class="metric-val" style="color:#854F0B;">150</div><div class="metric-sub" style="color:#D97706">inflating PMM count</div></div>
+  </div>
+  <div class="card"><div class="card-title">Impact on headline metrics</div>
+    <table class="tbl">
+      <tr><th>Metric</th><th>As reported</th><th>Adjusted</th><th>Direction</th></tr>
+      <tr><td>Completion rate</td><td>85%</td><td>~72%</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">↓ worse</span></td></tr>
+      <tr><td>≤7 day resolution</td><td>43%</td><td>~28%</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">↓ worse</span></td></tr>
+      <tr><td>Enhancement avg duration</td><td>87d</td><td>~142d</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">↓ worse</span></td></tr>
+      <tr><td>Critical PMM median</td><td>5d</td><td>5d</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">✓ accurate</span></td></tr>
+      <tr><td>High PMM median</td><td>12d</td><td>12d</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">✓ accurate</span></td></tr>
+    </table>
+  </div>
+  <div class="grid-2">
+    <div class="card"><div class="card-title">Artefact 1-day records by actual status</div><div class="chart-wrap" style="height:200px"><canvas id="c-art" role="img" aria-label="Bar of artefact 1-day records by status"></canvas></div></div>
+    <div class="card"><div class="card-title">Genuine vs artefact fast completions</div><div class="chart-wrap" style="height:200px"><canvas id="c-genuine" role="img" aria-label="Bar: genuine PMM 597, CQI 126, Enhancement 0"></canvas></div></div>
+  </div>
+  <div class="card"><div class="card-title">Five fixes — in priority order</div>
+    <table class="tbl">
+      <tr><th>#</th><th>Fix</th><th>Impact</th><th>Effort</th></tr>
+      <tr><td>1</td><td>Filter all duration metrics to Project Status = "Complete" only</td><td>Removes 382 artefacts immediately</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">Low</span></td></tr>
+      <tr><td>2</td><td>Publish type decision guide (PMM / CQI / Enhancement) with examples</td><td>~100–150 correct classifications/year</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td></tr>
+      <tr><td>3</td><td>Batching rule: same fix on 5+ courses = one ticket</td><td>Removes ~150 phantom PMM tickets</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td></tr>
+      <tr><td>4</td><td>SLAs on urgency with auto-downgrade past 2× SLA</td><td>Makes urgency labels operational</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td></tr>
+      <tr><td>5</td><td>Course-scope tier: 10+ courses = auto-escalate to High</td><td>Protects high-exposure tickets</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td></tr>
+    </table>
+  </div>
+</div>
+
+<div id="pg-types" class="page">
+  <div class="continuum">
+    <div class="cont-item" style="background:#15803D"><h3>PMM</h3><p>Reactive — fix what is broken</p></div>
+    <div class="cont-arrow">→</div>
+    <div class="cont-item" style="background:#1E4D8C"><h3>CQI</h3><p>Evidence-driven — improve performance</p></div>
+    <div class="cont-arrow">→</div>
+    <div class="cont-item" style="background:#6D28D9"><h3>Enhancement</h3><p>Strategic — redesign how it works</p></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px;margin-bottom:6px;text-align:center;font-size:11px;color:#6B7280;">
+    <div>← Reactive / Narrow / No new version</div><div>↔ Evidence-based / Moderate scope</div><div>Proactive / Broad / New version → </div>
+  </div>
+
+  <div class="type-card">
+    <div class="type-hdr" style="background:#15803D">PMM — Proactive Maintenance Modification</div>
+    <div class="type-body">
+      <div class="type-row"><div class="type-key" style="color:#15803D;background:#DCFCE7;">What it is</div><div class="type-val">A reactive fix to something broken, wrong, or missing. The issue already exists.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#15803D;background:#DCFCE7;">Trigger</div><div class="type-val">Student report, broken link, missing LRPS, supporting doc error, vendor content removed</div></div>
+      <div class="type-row"><div class="type-key" style="color:#15803D;background:#DCFCE7;">New version?</div><div class="type-val">No. Live updates or maintenance tickets only.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#15803D;background:#DCFCE7;">SLA</div><div class="type-val">Critical: 5 business days. High: 15 business days.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#15803D;background:#DCFCE7;">Avg duration</div><div class="type-val">29 days (median 12d) — 1,696 tickets (64%)</div></div>
+      <div class="type-row"><div class="type-key" style="color:#15803D;background:#DCFCE7;">Examples</div><div class="type-val">Broken link → replace it. LRPS never created → create it. Supporting doc wrong → fix it. Same fix on 6 courses → one batched ticket.</div></div>
+    </div>
+  </div>
+
+  <div class="type-card">
+    <div class="type-hdr" style="background:#1E4D8C">CQI — Continuous Quality Improvement</div>
+    <div class="type-body">
+      <div class="type-row"><div class="type-key" style="color:#1E4D8C;background:#DBEAFE;">What it is</div><div class="type-val">Evidence-driven improvement to something functioning but not performing optimally.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#1E4D8C;background:#DBEAFE;">Trigger</div><div class="type-val">Pass rates, AQI, CCR data; CCC findings; evaluator/CI feedback; curriculum review</div></div>
+      <div class="type-row"><div class="type-key" style="color:#1E4D8C;background:#DBEAFE;">New version?</div><div class="type-val">Sometimes. Depends on whether rubric changes require upversioning.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#1E4D8C;background:#DBEAFE;">SLA</div><div class="type-val">Recommended: 30 business days. Escalate at 20.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#1E4D8C;background:#DBEAFE;">Avg duration</div><div class="type-val">39 days (median 24d) — 671 tickets (25%)</div></div>
+      <div class="type-row"><div class="type-key" style="color:#1E4D8C;background:#DBEAFE;">Examples</div><div class="type-val">AQI below target → revise rubric language. CCC returns 40 findings → work through them. FT items performing poorly → revise with SME.</div></div>
+    </div>
+  </div>
+
+  <div class="type-card">
+    <div class="type-hdr" style="background:#6D28D9">Enhancement</div>
+    <div class="type-body">
+      <div class="type-row"><div class="type-key" style="color:#6D28D9;background:#EDE9FE;">What it is</div><div class="type-val">A substantive, strategically motivated change that redesigns how a course or assessment works.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#6D28D9;background:#EDE9FE;">Trigger</div><div class="type-val">Modality conversion; accreditation requirement; platform migration; accessibility overhaul; strategic redesign</div></div>
+      <div class="type-row"><div class="type-key" style="color:#6D28D9;background:#EDE9FE;">New version?</div><div class="type-val">Almost always. PMO intake process. PJM required.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#6D28D9;background:#EDE9FE;">SLA</div><div class="type-val">No urgency SLA. Kickoff within 10 business days of assignment.</div></div>
+      <div class="type-row"><div class="type-key" style="color:#6D28D9;background:#EDE9FE;">Avg duration</div><div class="type-val">142 days (median 112d) — 252 tickets (10%)</div></div>
+      <div class="type-row"><div class="type-key" style="color:#6D28D9;background:#EDE9FE;">Examples</div><div class="type-val">PA to OA conversion. Accessibility overhaul (16 courses). Platform migration requiring full rebuild. New assessment type with new competencies.</div></div>
+    </div>
+  </div>
+
+  <div class="card"><div class="card-title">Decision guide — which type?</div>
+    <table class="tbl">
+      <tr><th>Scenario</th><th>Type</th><th>Reason</th></tr>
+      <tr><td>Broken link in live course</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">PMM</span></td><td>Reactive. Was working, now broken.</td></tr>
+      <tr><td>LR is outdated but not broken</td><td><span class="badge" style="background:#DBEAFE;color:#1E4D8C">CQI</span></td><td>Proactive improvement, not a break.</td></tr>
+      <tr><td>Task wording — one sentence fix</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">PMM</span></td><td>Narrow correction, no design work.</td></tr>
+      <tr><td>Task wording — full prompt restructure</td><td><span class="badge" style="background:#DBEAFE;color:#1E4D8C">CQI</span></td><td>Substantive revision requiring judgment.</td></tr>
+      <tr><td>Rubric revised — same assessment code</td><td><span class="badge" style="background:#DBEAFE;color:#1E4D8C">CQI</span></td><td>No new version. Evidence-driven.</td></tr>
+      <tr><td>Rubric revised — new assessment code required</td><td><span class="badge" style="background:#EDE9FE;color:#4C1D95">Enhancement</span></td><td>New code = Enhancement regardless of scope size.</td></tr>
+      <tr><td>PA converted to OA</td><td><span class="badge" style="background:#EDE9FE;color:#4C1D95">Enhancement</span></td><td>Modality change always requires new code and version.</td></tr>
+      <tr><td>Same fix for 8 courses — broken link</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">PMM (batch)</span></td><td>One ticket, list all 8 courses. Batching rule applies.</td></tr>
+    </table>
+  </div>
+
+  <div class="card"><div class="card-title">Urgency definitions</div>
+    <table class="tbl">
+      <tr><th>Label</th><th>When to use</th><th>SLA</th><th>Never use for</th></tr>
+      <tr><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">Critical</span></td><td>Student actively blocked right now</td><td>5 business days</td><td>Anything a student hasn't reported yet</td></tr>
+      <tr><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">High</span></td><td>Live student-facing error, significant evaluation impact</td><td>15 business days</td><td>Getting priority in the queue without a real urgency</td></tr>
+      <tr><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td><td>Quality issue, no immediate student impact, PDO-driven</td><td>30 business days</td><td>—</td></tr>
+      <tr><td><span class="badge" style="background:#F3F4F6;color:#374151">Low</span></td><td>Minor improvement, no urgency, schedule when capacity allows</td><td>45 business days</td><td>Default label — use Medium if uncertain</td></tr>
+    </table>
+    <div class="insight" style="border-color:#1E4D8C;background:#EFF6FF;margin-top:10px"><span class="tag" style="background:#DBEAFE;color:#1E4D8C">Auto-upgrade rule</span><strong>Any ticket impacting 10+ courses is automatically upgraded to High urgency.</strong> Course scope multiplies student exposure — the system should reflect that.</div>
+  </div>
+</div>
+
+<div id="pg-improvements" class="page">
+  <div class="imp"><div class="imp-hdr" style="background:#EFF6FF;color:#1E4D8C">1 — 14-day assignment rule <span class="badge" style="background:#DBEAFE;color:#1E4D8C;margin-left:6px;font-size:11px">Low effort</span></div><div class="imp-body">
+    <div class="imp-row"><div class="imp-key">Problem</div><div class="imp-val">134 requests waited 60+ days unassigned. Median is 7 days — system can move fast but doesn't do so consistently.</div></div>
+    <div class="imp-row"><div class="imp-key">Fix</div><div class="imp-val">Auto-escalate after 14 days unassigned. Weekly 15-min queue review across three lead managers.</div></div>
+    <div class="imp-row"><div class="imp-key">Impact</div><div class="imp-val">Eliminate 60-day+ assignment tail. Recover 30–50 days on worst-affected projects.</div></div>
+  </div></div>
+  <div class="imp"><div class="imp-hdr" style="background:#FFFBEB;color:#92400E">2 — Enhancement kickoff + scope gate <span class="badge" style="background:#FEF3C7;color:#78350F;margin-left:6px;font-size:11px">Medium effort</span></div><div class="imp-body">
+    <div class="imp-row"><div class="imp-key">Problem</div><div class="imp-val">Enhancements avg 142 days (LSH: 148d). Gaps between assignment and kickoff; late scope changes adding weeks.</div></div>
+    <div class="imp-row"><div class="imp-key">Fix</div><div class="imp-val">Kickoff within 10 business days. Written scope before any build. Missing kickoff = return to queue.</div></div>
+    <div class="imp-row"><div class="imp-key">Impact</div><div class="imp-val">Reduce Enhancement duration by 3–5 weeks. Highest impact LSH.</div></div>
+  </div></div>
+  <div class="imp"><div class="imp-hdr" style="background:#FEF2F2;color:#7F1D1D">3 — School-specific QA checklists <span class="badge" style="background:#FEE2E2;color:#7F1D1D;margin-left:6px;font-size:11px">Medium effort</span></div><div class="imp-body">
+    <div class="imp-row"><div class="imp-key">WSE</div><div class="imp-val">Supporting doc completion + LRPS confirmation on pre-publication checklist.</div></div>
+    <div class="imp-row"><div class="imp-key">LSH</div><div class="imp-val">Automated link health monitoring. 60% of LSH PMMs are link issues.</div></div>
+    <div class="imp-row"><div class="imp-key">WST</div><div class="imp-val">LRPS creation as a hard stop on build checklist. 47% of WST PMMs are missing LRPS.</div></div>
+    <div class="imp-row"><div class="imp-key">GE</div><div class="imp-val">Accessibility review gate pre-build. GE accessibility rate is 4× system average.</div></div>
+  </div></div>
+  <div class="imp"><div class="imp-hdr" style="background:#F0FDF4;color:#14532D">4 — Link monitoring (three phases) <span class="badge" style="background:#DCFCE7;color:#14532D;margin-left:6px;font-size:11px">Medium effort</span></div><div class="imp-body">
+    <div class="imp-row"><div class="imp-key">Impact</div><div class="imp-val">250–300 fewer link PMM tickets/period — ~15% of total PMM volume. See Links tab for detail.</div></div>
+  </div></div>
+  <div class="imp"><div class="imp-hdr" style="background:#FFFBEB;color:#92400E">5 — High PMM SLA + SME response SLA <span class="badge" style="background:#FEF3C7;color:#78350F;margin-left:6px;font-size:11px">Low–Medium effort</span></div><div class="imp-body">
+    <div class="imp-row"><div class="imp-key">Fix</div><div class="imp-val">High = 15 business days. Auto-escalate at day 10. 48-hour SME response SLA. High priority lane in Publications queue.</div></div>
+    <div class="imp-row"><div class="imp-key">Quick win</div><div class="imp-val">Triage 72 High PMMs currently over 60 days — many closeable in a focused session.</div></div>
+  </div></div>
+  <div class="imp"><div class="imp-hdr" style="background:#EDE9FE;color:#4C1D95">6 — TPPR programme support team <span class="badge" style="background:#DDD6FE;color:#4C1D95;margin-left:6px;font-size:11px">Med–High effort</span></div><div class="imp-body">
+    <div class="imp-row"><div class="imp-key">Fix</div><div class="imp-val">2 IDs, 1 dedicated ITx, 0.5 AD, 1 part-time coordinator. Immediate: document backup owner for all 43 active TPPR tickets.</div></div>
+    <div class="imp-row"><div class="imp-key">Impact</div><div class="imp-val">Reduce Tim Martin active load 60–70% over 6 months. Eliminate single-point-of-failure risk. Establish staffing model for future large programme launches.</div></div>
+  </div></div>
+</div>
+
+<footer>WGU Goliath Operations Dashboard v2 — June 2026 — For internal use only</footer>
+
+<script>
+const pages=['about','overview','qa','pmm','links','tppr','impact','dq','types','improvements'];
+const labels=['About','Overview','QA Analysis','PMM Response','Broken Links','TPPR Program','Course Impact','Data Quality','Ticket Types','Improvements'];
+const nav=document.getElementById('mainNav');
+pages.forEach(function(id,i){
+  const btn=document.createElement('button');
+  btn.textContent=labels[i];
+  if(i===0)btn.classList.add('active');
+  btn.onclick=function(){
+    document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+    document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+    document.getElementById('pg-'+id).classList.add('active');
+    btn.classList.add('active');
+  };
+  nav.appendChild(btn);
+});
+
+const D={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}}};
+const BLUE='#1E4D8C',RED='#DC2626',AMBER='#EF9F27',GREEN='#639922',PURPLE='#534AB7',TEAL='#0F6E56',GRAY='#888780';
+
+new Chart('c-mix',{type:'doughnut',data:{labels:['Reactive Fixes PMM 70%','Quality Improvements CQI 21%','Enhancements 9%'],datasets:[{data:[1837,557,225],backgroundColor:[RED,BLUE,GREEN],borderWidth:3,borderColor:'white'}]},options:{...D,plugins:{legend:{display:true,position:'bottom',labels:{font:{size:10},boxWidth:8,padding:8}}}}});
+new Chart('c-type-dur',{type:'bar',data:{labels:['Enhancement','CQI','PMM'],datasets:[{data:[142,39,29],backgroundColor:[PURPLE,BLUE,GREEN],borderRadius:4}]},options:{...D,scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:10}},title:{display:true,text:'avg days (Complete only)',font:{size:9}}}}}});
+new Chart('c-dur-dist',{type:'bar',data:{labels:['≤7d','8-30d','31-90d','91-180d','181-365d','>365d'],datasets:[{data:[1105,753,440,214,58,11],backgroundColor:[GREEN,BLUE,AMBER,AMBER,RED,RED],borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:9},autoSkip:false,maxRotation:0}},y:{ticks:{font:{size:10}}}}}});
+new Chart('c-school',{type:'bar',data:{labels:['WSE','GE','WSB','LSH','WST'],datasets:[{data:[526,91,77,74,52],backgroundColor:[RED,AMBER,AMBER,AMBER,AMBER],borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:10}}}}}});
+new Chart('c-acc',{type:'bar',data:{labels:['WSE','LSH','GE','WSB','WST'],datasets:[{data:[53,18,12,4,2],backgroundColor:AMBER,borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:10}}}}}});
+new Chart('c-pmm-cat',{type:'bar',data:{labels:['Supporting doc','LRPS link','Broken link','Typo/wording','Course fix','Incorrect content','Assessment clarif.'],datasets:[{data:[300,293,253,80,69,55,47],backgroundColor:[AMBER,AMBER,RED,BLUE,BLUE,RED,BLUE],borderRadius:3}]},options:{...D,indexAxis:'y',scales:{x:{ticks:{font:{size:10}}},y:{ticks:{font:{size:10}}}}}});
+const bkts=['Same day','2-3d','4-7d','8-14d','15-30d','31-60d','>60d'];
+new Chart('c-crit',{type:'bar',data:{labels:bkts,datasets:[{data:[53,9,26,22,22,7,3],backgroundColor:[GREEN,GREEN,GREEN,AMBER,AMBER,RED,RED],borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:8},autoSkip:false,maxRotation:0}},y:{ticks:{font:{size:10}}}}}});
+new Chart('c-high',{type:'bar',data:{labels:bkts,datasets:[{data:[144,37,100,113,134,72,72],backgroundColor:[GREEN,GREEN,AMBER,AMBER,RED,RED,'#7f1d1d'],borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:8},autoSkip:false,maxRotation:0}},y:{ticks:{font:{size:10}}}}}});
+new Chart('c-links',{type:'doughnut',data:{labels:['LRPS system 61%','Post-launch 17%','Missing LRPS 17%','External change 14%','Platform migration 8%','Entry error 6%'],datasets:[{data:[404,115,113,93,53,42],backgroundColor:[RED,AMBER,'#B45309',BLUE,PURPLE,GREEN],borderWidth:3,borderColor:'white'}]},options:{...D,plugins:{legend:{display:true,position:'bottom',labels:{font:{size:9},boxWidth:8,padding:5}}}}});
+new Chart('c-ci-dur',{type:'bar',data:{labels:['1 course\nn=2,050','2–5 courses\nn=426','6–10 courses\nn=49','11+ courses\nn=31'],datasets:[{label:'Mean',data:[31,39,50,80],backgroundColor:[GREEN,AMBER,AMBER,RED],borderRadius:3},{label:'Median',data:[10,16,9,56],backgroundColor:[GREEN+'66',AMBER+'66',AMBER+'66',RED+'66'],borderRadius:3}]},options:{...D,plugins:{legend:{display:true,labels:{font:{size:10},boxWidth:8}}},scales:{x:{ticks:{font:{size:9},autoSkip:false,maxRotation:0}},y:{ticks:{font:{size:10}},title:{display:true,text:'days',font:{size:9}}}}}});
+new Chart('c-share',{type:'bar',data:{labels:['WSE','LSH','WSB','GE','WST'],datasets:[{label:'Ticket %',data:[57,14,14,7,7],backgroundColor:BLUE,borderRadius:3},{label:'Course-impact %',data:[62,16,11,6,6],backgroundColor:RED,borderRadius:3}]},options:{...D,plugins:{legend:{display:true,labels:{font:{size:10},boxWidth:8}}},scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:10}},title:{display:true,text:'%',font:{size:9}}}}}});
+new Chart('c-art',{type:'bar',data:{labels:['Active','Declined','Duplicate','Awaiting Pubs','Not assigned'],datasets:[{data:[172,63,44,34,34],backgroundColor:[RED,AMBER,AMBER,BLUE,BLUE],borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:9},autoSkip:false,maxRotation:0}},y:{ticks:{font:{size:10}}}}}});
+new Chart('c-genuine',{type:'bar',data:{labels:['PMM','CQI','Enhancement'],datasets:[{data:[597,126,0],backgroundColor:[GREEN,BLUE,RED],borderRadius:3}]},options:{...D,scales:{x:{ticks:{font:{size:11}}},y:{ticks:{font:{size:10}},title:{display:true,text:'genuine ≤7d completions',font:{size:9}}}}}});
+</script>
+
+<div id="pg-about" class="page">
+  <div style="max-width:720px;">
+
+    <div style="background:#1E4D8C;border-radius:12px;padding:28px 32px;color:white;margin-bottom:24px;">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.7;margin-bottom:8px;">WGU Operations Intelligence</div>
+      <h2 style="font-size:22px;font-weight:700;margin:0 0 6px;color:white;">Goliath Operations Dashboard</h2>
+      <p style="font-size:13px;opacity:.8;margin:0;">Analysing what the work queue tells us about system health, process gaps, and staffing decisions</p>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">What is this dashboard?</div>
+      <p style="font-size:13px;line-height:1.7;color:#1a1a1a;margin:0 0 10px;">This dashboard is an independent analysis of <strong>2,637 Goliath project records</strong> covering all GOLI-prefixed tickets across WGU's five schools (WSE, LSH, WSB, GE, WST). It was built to answer a question that ticket counts alone cannot: <em>what is the Goliath queue actually telling us about how the organisation is operating?</em></p>
+      <p style="font-size:13px;line-height:1.7;color:#1a1a1a;margin:0;">The short answer is that the system is predominantly reactive — 70% of work is fixing things rather than improving them — and that several structural issues are driving that pattern. This dashboard identifies what those issues are, where they sit, and what to do about them.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">Data source and scope</div>
+      <table class="tbl">
+        <tr><td style="width:160px;font-weight:600;color:#6B7280;">Source</td><td>Goliath Smartsheet export — Goliath__1_.xlsx</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Records analysed</td><td>2,637 GOLI-prefixed project records</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Schools covered</td><td>WSE, LSH, WSB, GE, WST</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Project types</td><td>PMM (1,696), CQI (671), Enhancement (252), Redevelopment (3)</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Unique PDOs</td><td>124</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Unique assignees</td><td>36</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Analysis date</td><td>June 2026</td></tr>
+        <tr><td style="font-weight:600;color:#6B7280;">Important caveat</td><td>Duration metrics filtered to Project Status = "Complete" throughout. Raw export contains 382 artefact records with 1-day "completions" that are not genuine — see Data Quality tab.</td></tr>
+      </table>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">What each tab covers</div>
+      <table class="tbl">
+        <tr><th style="width:140px;">Tab</th><th>What it answers</th></tr>
+        <tr><td><strong>Overview</strong></td><td>What is the overall shape of the queue — volume, type mix, completion rates, duration distribution?</td></tr>
+        <tr><td><strong>QA Analysis</strong></td><td>Where are errors escaping to students? Which schools have the most student-facing defects, and what QA process failures are driving them?</td></tr>
+        <tr><td><strong>PMM Response</strong></td><td>How fast are urgent tickets actually being resolved? Critical is healthy (5-day median). High has a structural gap — 21% exceed 30 days.</td></tr>
+        <tr><td><strong>Broken Links</strong></td><td>Why are there 666 link-related tickets? Root cause analysis shows this is a systems problem (LRPS), not a data-entry problem. Three-phase fix proposed.</td></tr>
+        <tr><td><strong>TPPR Program</strong></td><td>Why does WSE dominate the queue? The answer is a specific programme — TPPR Secondary Science and Math (75 D8xx courses) — being supported by one person without an adequate team structure.</td></tr>
+        <tr><td><strong>Course Impact</strong></td><td>Does ticket count accurately represent the real problem? Mostly yes, but tickets impacting 10+ courses are undertriaged. Batch splitting also inflates PMM counts.</td></tr>
+        <tr><td><strong>Data Quality</strong></td><td>How reliable are the headline numbers? Several metrics are worse than reported due to artefact records and miscategorisation. Five fixes are prioritised.</td></tr>
+        <tr><td><strong>Ticket Types</strong></td><td>What are PMM, CQI, and Enhancement — and is there a continuum? Yes. Definitions, examples, decision guide, urgency rules, and the batching rule all here.</td></tr>
+        <tr><td><strong>Improvements</strong></td><td>Six prioritised process improvements with effort ratings and expected impact, drawn directly from the analysis.</td></tr>
+      </table>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">Six process improvements — summary</div>
+      <table class="tbl">
+        <tr><th>#</th><th>Improvement</th><th>Effort</th><th>Expected impact</th></tr>
+        <tr><td>1</td><td>14-day assignment rule + weekly queue review</td><td><span class="badge" style="background:#DCFCE7;color:#14532D">Low</span></td><td>Eliminate 60d+ assignment tail</td></tr>
+        <tr><td>2</td><td>Enhancement kickoff deadline + mandatory scope doc</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td><td>Reduce avg Enhancement from 142d to ~100d</td></tr>
+        <tr><td>3</td><td>School-specific pre-publication QA checklists</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td><td>20%+ reduction in school PMM volumes</td></tr>
+        <tr><td>4</td><td>Three-phase link monitoring workflow</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td><td>250–300 fewer link tickets/period</td></tr>
+        <tr><td>5</td><td>High PMM SLA (15 business days) + SME response SLA</td><td><span class="badge" style="background:#FEF3C7;color:#78350F">Medium</span></td><td>Resolve 21% High PMM backlog</td></tr>
+        <tr><td>6</td><td>TPPR programme support team (2 IDs, 1 ITx, 0.5 AD)</td><td><span class="badge" style="background:#FEE2E2;color:#7F1D1D">Med–High</span></td><td>Eliminate TPPR single-point-of-failure</td></tr>
+      </table>
+    </div>
+
+    <div class="card" style="margin-bottom:14px;">
+      <div class="card-title">How to use this dashboard</div>
+      <p style="font-size:13px;line-height:1.7;margin:0 0 8px;"><strong>For a quick overview:</strong> Start with Overview, then Improvements. The six improvements summarise every actionable finding in one place.</p>
+      <p style="font-size:13px;line-height:1.7;margin:0 0 8px;"><strong>For school-specific conversations:</strong> QA Analysis and PMM Response tabs break down by school. Each school has a different dominant issue — the fix is not the same for all five.</p>
+      <p style="font-size:13px;line-height:1.7;margin:0 0 8px;"><strong>For the TPPR question:</strong> TPPR Program tab has the full story — why WSE dominates, what Tim Martin's portfolio actually is, and what team structure is needed.</p>
+      <p style="font-size:13px;line-height:1.7;margin:0 0 8px;"><strong>Before building SLA tracking:</strong> Read the Data Quality tab first. Several headline metrics are unreliable until five data fixes are implemented.</p>
+      <p style="font-size:13px;line-height:1.7;margin:0;"><strong>For ticket classification:</strong> Ticket Types tab has the full PMM / CQI / Enhancement continuum, decision guide, and worked examples. Share with PDOs and managers who submit tickets.</p>
+    </div>
+
+    <div style="background:#F8F7F4;border:1px solid #e5e7eb;border-radius:10px;padding:16px 18px;font-size:12px;color:#6B7280;line-height:1.6;">
+      <strong style="color:#1a1a1a;">Note on what this dashboard does not contain:</strong> Individual manager and contributor performance comparisons have been intentionally excluded. The workload concentration finding (Section 5 in the written brief) is presented as a programme staffing issue — the TPPR tab — rather than as individual performance data. This is consistent with the purpose of the analysis: identifying structural and process improvements, not evaluating individuals.
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>
